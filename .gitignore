@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+/venv
+
+/data/raw
+/data/processed
+/data/tokenized
+
+/outputs/*.pt
+/outputs/*.log
+/outputs/*.csv

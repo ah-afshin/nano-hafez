@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+
+[project]
+name = "nano-hafez"
+version = "0.1.0"
+description = "A character-level GPT trained on Hafez poems"
+readme = "README.md"
+requires-python = "==3.10"
+
+dependencies = [
+    "numpy==2.2.6",
+    "torch==2.7.0+cu118",
+    "PyYAML==6.0.4",
+    "tqdm==4.70.1",
+]
+
+
+[project.optional-dependencies]
+
+notebooks = [
+    "jupyterlab>=4.0",
+    "matplotlib>=3.8",
+]
+
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+
+[tool.ruff]
+line-length = 100
