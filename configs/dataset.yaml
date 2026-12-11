@@ -1,0 +1,20 @@
+name: tiny-hafez-dataset
+version: 0.1.0
+
+source:
+  provider: ganjoor
+  poet: hafez
+
+  repository:
+    url: https://github.com/ganjoor/ganjoor-data
+    ref: main
+  
+  local_dir: data/raw/ganjoor/hafez
+
+selection:
+  categories:
+    - /hafez/ghazal
+  collect_child_categories: true
+
+output:
+  manifest: ./metadata/datasets/v0.1.0.json
