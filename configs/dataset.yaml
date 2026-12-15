@@ -16,5 +16,35 @@ selection:
     - /hafez/ghazal
   collect_child_categories: true
 
+normalization:
+  unicode_form: NFC # NFC is canonical composition
+
+  character_mapping:
+    "ي": "ی"
+    "ى": "ی"
+    "ك": "ک"
+    "أ": "ا"
+    "إ": "ا"
+    "ٱ": "ا"
+    # "آ": "ا" # although letter `آ` appeared infrequently in our dataset, finally i decided to keep it.
+  
+  remove_characters:
+    - "\u0640" # tatweel
+    - "\u200e" # ltr mark
+    - "\u200f" # rtl mark
+  
+  remove_categories:
+    - M
+  
+  punctuation: replace_with_space
+  line_breaks: replace_with_space
+  zero_width_nonjoiner: preserve
+  nobreak_space: replace_with_space
+
+  whitespace:
+    collapse_consecutive: true
+    strip: true
+
 output:
   manifest: ./metadata/datasets/v0.1.0.json
+  processed_dir: ./data/processed/v0.1.0
