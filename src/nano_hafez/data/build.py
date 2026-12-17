@@ -85,6 +85,7 @@ def create_manifest(config:dict, raw_file_hashes:list) -> None:
         'selection': config['selection'],
         'normalization': config['normalization'],
         'split': config['split'],
+        'tokenizer': config['tokenizer'],
     }
     config['source']['raw_files_sha256'] = raw_file_hashes
 

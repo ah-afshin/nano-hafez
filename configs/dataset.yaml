@@ -52,6 +52,11 @@ split:
   validation_ratio: 0.1
   seed: 418
 
+tokenizer:
+  type: character
+  vocabulary_scope: full_dataset
+
 output:
   manifest: ./metadata/datasets/v0.1.0.json
   processed_dir: ./data/processed/v0.1.0
+  tokenized_dir: ./data/tokenized/v0.1.0

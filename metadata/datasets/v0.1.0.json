@@ -3,7 +3,7 @@
         "name": "tiny-hafez-dataset",
         "version": "0.1.0"
     },
-    "created_at": "2026-12-16 20:49",
+    "created_at": "2026-12-17 16:37",
     "source": {
         "provider": "ganjoor",
         "poet": "hafez",
@@ -550,5 +550,9 @@
         "train_ratio": 0.9,
         "validation_ratio": 0.1,
         "seed": 418
+    },
+    "tokenizer": {
+        "type": "character",
+        "vocabulary_scope": "full_dataset"
     }
 }

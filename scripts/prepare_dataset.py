@@ -20,9 +20,13 @@ def main(path):
         config = yaml.safe_load(f)
 
     source = create_source(config['source'])
-    res = build_dataset(source, config)
 
+    res = build_dataset(source, config)
     print(res)
+
+    train_hash, val_hash = tokenize(config)
+    print(f'tokenized train data hash: {train_hash}')
+    print(f'tokenized validation data hash: {val_hash}')
 
 
 if __name__=='__main__':
