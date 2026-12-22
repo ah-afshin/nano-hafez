@@ -57,11 +57,11 @@ def tokenize(config: dict):
     train_tokens = [chtoi[ch] for ch in train_data]
     validation_tokens = [chtoi[ch] for ch in validation_data]
 
-    train_bin_path = config['output']['processed_dir']+'/train.bin'
-    val_bin_path = config['output']['processed_dir']+'/validation.bin'
+    train_bin_path = config['output']['tokenized_dir']+'/train.bin'
+    val_bin_path = config['output']['tokenized_dir']+'/validation.bin'
     train_hash = save_tokens(train_tokens, train_bin_path)
     validation_hash = save_tokens(validation_tokens, val_bin_path)
 
-    vocab_path = config['output']['processed_dir']+'/vocab.json'
+    vocab_path = config['output']['tokenized_dir']+'/vocab.json'
     save_vocab(config, vocab_size, chtoi, vocab_path)
     return train_hash, validation_hash
