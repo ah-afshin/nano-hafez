@@ -9,14 +9,18 @@ from .config import GPTConfig
 class LayerNorm(nn.Module):
     # LayerNorm but with optional bias
     # i saw this on Andrej Karpathy's nanoGPT repo
-    def __init__(self, ndim: int, bias:bool=True):
+    def __init__(self, ndim: int, eps:float=1e-5, bias:bool=True):
         # bias is True by default so our interface will be similar to pytorch
         super().__init__()
+        self.eps = eps
+        # this initialization (w=1, b=0) was implemented in nanoGPT repo
+        # and maks sense, so i kept it hardcoded.
+        # i think now it's the only thing that can't be modified in config :)
         self.weight = nn.Parameter(pt.ones(ndim))
         self.bias = nn.Parameter(pt.zeros(ndim)) if bias else None
 
     def forward(self, input: pt.Tensor) -> pt.Tensor:
-        return F.layer_norm(input, self.weight.shape, self.weight, self.bias, eps=1e-5)
+        return F.layer_norm(input, self.weight.shape, self.weight, self.bias, eps=self.eps)
 
 
 class CausalSelfAttention(nn.Module):
@@ -31,7 +35,7 @@ class CausalSelfAttention(nn.Module):
 
         self.dropout = nn.Dropout(config.attn_dropout)
         self.scale = config.head_size**-0.5 # 1/sqrt(d_k)
-        self.register_buffer('tril', pt.tril(pt.ones(config.block_size, config.block_size)))
+        self.register_buffer('tril', pt.tril(pt.ones(config.block_size, config.block_size)), persistent=False)
 
     def forward(self, x:pt.Tensor) -> pt.Tensor:
         B, T, C = x.shape
@@ -76,9 +80,16 @@ class MLP(nn.Module):
     # a fully connected net
     def __init__(self, config:GPTConfig):
         super().__init__()
+        ACTIVATION_REGISTRY = {
+            'relu': lambda cnfg: nn.ReLU(),
+            'gelu': lambda cnfg: nn.GELU(),
+            'silu': lambda cnfg: nn.SiLU(),
+            'leaky_relu': lambda cnfg: nn.LeakyReLU(cnfg.negative_slope),
+        }
+
         self.net = nn.Sequential(
             nn.Linear(config.n_embed, config.ff_hidden, config.mlp_bias),
-            nn.GELU(),
+            ACTIVATION_REGISTRY[config.mlp_activ_func](config), # activation func
             nn.Linear(config.ff_hidden, config.n_embed, config.mlp_bias),
             nn.Dropout(config.ff_dropout)
         )
@@ -90,9 +101,9 @@ class MLP(nn.Module):
 class Block(nn.Module):
     def __init__(self, config: GPTConfig):
         super().__init__()
-        self.layer_norm_1 = LayerNorm(config.n_embed, config.block_ln_bias)
+        self.layer_norm_1 = LayerNorm(config.n_embed, eps=config.ln_eps, bias=config.block_ln_bias)
         self.self_attention = MultiHeadAttention(config)
-        self.layer_norm_2 = LayerNorm(config.n_embed, config.block_ln_bias)
+        self.layer_norm_2 = LayerNorm(config.n_embed, eps=config.ln_eps, bias=config.block_ln_bias)
         self.feedforward = MLP(config)
 
     def forward(self, x: pt.Tensor) -> pt.Tensor:
@@ -105,9 +116,46 @@ class Block(nn.Module):
 
 
 class GPT(nn.Module):
+    def _init_weights(self, module:nn.Module):
+        std = self.config.init_std
+        
+        if isinstance(module, nn.Linear):
+            nn.init.normal_(module.weight, mean=0.0, std=std)
+            
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
+
+        elif isinstance(module, nn.Embedding):
+            nn.init.normal_(module.weight, mean=0.0, std=std)
+
+        # else:
+        #     # notice that we dont initialize the LayerNorm module here
+        #     # as it has its initialization settings built in
+        #     # also layers such as activation funcs etc. are not touched by initialization
+        #     pass
+
+    def _init_residual_projection(self):
+        # only for nanoGPT style initialization
+        if self.config.init_method!='nanogpt':
+            return
+
+        # standard diviation here is std/sqrt(2*n_layers)
+        # in nanoGPT repo std was 0.02 and it was hardcoded
+        std = self.config.init_std/((2*self.config.n_layers)**0.5)
+        
+        for block in self.blocks:
+            # attention output projection init
+            if block.self_attention.project is not None:
+                nn.init.normal_(block.self_attention.project.weight, mean=0.0, std=std)
+
+            # mlp output projection (feedforward last layer)
+            mlp_proj = block.feedforward.net[2]
+            nn.init.normal_(mlp_proj.weight, mean=0.0, std=std)
+
     def __init__(self, config:GPTConfig):
         super().__init__()
         assert config.vocab_size is not None
+        assert config.block_size is not None
         self.config = config
 
         self.token_embd = nn.Embedding(config.vocab_size, config.n_embed)
@@ -115,8 +163,24 @@ class GPT(nn.Module):
         self.dropout = nn.Dropout(config.embd_dropout)
 
         self.blocks = nn.Sequential(*[Block(config) for _ in range(config.n_layers)])
-        self.layer_norm = LayerNorm(config.n_embed, config.final_ln_bias)
+        self.layer_norm = LayerNorm(config.n_embed, eps=config.ln_eps, bias=config.final_ln_bias)
         self.head = nn.Linear(config.n_embed, config.vocab_size, config.head_bias)
+
+        # now we initialize weights
+        # rn, we only have two init methods defined
+        # we need to check it here, otherwise the code will treat another init_method
+        # the same as normal and we wouldn't even know. ('cuz init funcs just check if it's nanogpt or not)
+        # TODO: a better impl of init funcs and methods
+        assert config.init_method in ['normal','nanogpt']
+        # maybe we should have checked the assertion above in config class, but thatway a feauture user might not get the error.
+        self.apply(self._init_weights)
+        self._init_residual_projection()
+        if config.tie_weights:
+            # this is called weight tying, it was not covered in part 7 on the course
+            # but it was implemented in nanoGPT
+            # what happens is that we have the same weights for encoding tokens to vectors as decoding vectors to tokens
+            # i think it exists so we know that token_embed is learning the words right, and we have less parameters.
+            self.head.weight = self.token_embd.weight
 
     def forward(self, x:pt.Tensor) -> pt.Tensor:
         B, T = x.shape

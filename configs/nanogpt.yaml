@@ -1,0 +1,44 @@
+experiment:
+  name: nanogpt_hafez_v1
+  seed: 418
+  notes: |
+    This implementation is based on the nanoGPT repository
+    and was trained on my own collected dataset of Hafez's poetry.
+    Therefore, the hyperparameters follow the repository (reference commit: 3adf61e)
+    rather than necessarily matching part 7 of the "Neural Networks: Zero to Hero" course.
+
+model:
+  n_embed: 384
+  n_heads: 6
+  block_size: 256
+  # vocab_size is loaded at the runtime
+    
+  mlp_activ_func: gelu
+  # negative_slope is not needed for GELU
+  
+  ln_eps: 1e-5
+
+  tie_weights: true
+  init_method: nanogpt
+  init_std: 0.02
+
+  head_size: 64 # d_head = n_embed/n_head
+  projection: true # with a projection, head size can be anything though
+    
+  ff_hidden: 1536 # 4*n_embed
+  n_layers: 6 # num blocks
+
+  ff_dropout: 0.2
+  embd_dropout: 0.2
+  attn_dropout: 0.2
+  residual_dropout: 0.2
+
+  block_ln_bias: false
+  final_ln_bias: false
+  qkv_bias: false
+  proj_bias: false
+  mlp_bias: false
+  head_bias: false
+
+train:
+  ... # will be added later
