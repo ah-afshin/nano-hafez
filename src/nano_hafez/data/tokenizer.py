@@ -63,5 +63,5 @@ def tokenize(config: dict):
     validation_hash = save_tokens(validation_tokens, val_bin_path)
 
     vocab_path = config['output']['tokenized_dir']+'/vocab.json'
-    save_vocab(config, vocab_size, chtoi, vocab_path)
+    save_vocab(config['tokenizer']['type'], vocab_size, chtoi, vocab_path)
     return train_hash, validation_hash

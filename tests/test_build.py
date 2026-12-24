@@ -217,10 +217,6 @@ def test_split_records_rejects_invalid_configuration(overrides):
         split_records(_records(5), config)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="split_records assigns records.copy without calling it for sequential splits",
-)
 def test_split_records_sequential_preserves_input_order():
     records = _records(5)
     config = {

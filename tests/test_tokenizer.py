@@ -164,10 +164,6 @@ def test_tokenize_rejects_unsupported_configuration(tokenizer_dirs, overrides):
         tokenize(config)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="tokenize passes the entire config dict as vocab_type to save_vocab",
-)
 def test_tokenize_records_character_vocab_type(tokenizer_dirs):
     processed, tokenized = tokenizer_dirs
     _write_processed(processed, "abc", "abc")

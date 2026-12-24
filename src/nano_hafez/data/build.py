@@ -52,7 +52,7 @@ def split_records(records: list[dict], config: dict) -> tuple[list[dict], list[d
         rng = random.Random(config['seed'])
         rng.shuffle(shuffled)
     elif config['method'] == 'sequential':
-        shuffled = records.copy # don't shuffle it actually
+        shuffled = records.copy() # don't shuffle it actually
     else:
         raise ValueError(f"undefined split method: {config['method']}")
 
