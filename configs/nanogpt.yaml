@@ -7,6 +7,12 @@ experiment:
     Therefore, the hyperparameters follow the repository (reference commit: 3adf61e)
     rather than necessarily matching part 7 of the "Neural Networks: Zero to Hero" course.
 
+data:
+  tokenized_dir: data/tokenized/v0.1.0
+  train_file: train.bin
+  validation_file: validation.bin
+  vocab_file: vocab.json
+
 model:
   n_embed: 384
   n_heads: 6

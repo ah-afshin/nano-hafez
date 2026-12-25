@@ -25,8 +25,8 @@ def main(path):
     print(res)
 
     train_hash, val_hash = tokenize(config)
-    print(f'tokenized train data hash: {train_hash}')
-    print(f'tokenized validation data hash: {val_hash}')
+    print(f'tokenized train data hash: {train_hash[:6]}')
+    print(f'tokenized validation data hash: {val_hash[:6]}')
 
 
 if __name__=='__main__':
