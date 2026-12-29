@@ -22,7 +22,7 @@ model:
   mlp_activ_func: gelu
   # negative_slope is not needed for GELU
   
-  ln_eps: 1e-5
+  ln_eps: 0.00001
 
   tie_weights: true
   init_method: nanogpt
@@ -47,6 +47,9 @@ model:
   head_bias: false
 
 train:
+  # resume_from: ...
+  device: auto
+  
   batch_size: 16
   max_iters: 5000
 
@@ -64,3 +67,8 @@ train:
 
   eval_interval: 250
   eval_iters: 50
+
+output:
+  best_iter_checkpoint: ./outputs/nanogpt_hafez_v1/best_model.pt
+  last_iter_checkpoint: ./outputs/nanogpt_hafez_v1/last_iter.pt
+  manifest: ./outputs/nanogpt_hafez_v1/run_manifest.json

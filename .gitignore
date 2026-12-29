@@ -8,6 +8,6 @@ __pycache__/
 /data/processed
 /data/tokenized
 
-/outputs/*.pt
-/outputs/*.log
-/outputs/*.csv
+*.pt
+*.log
+*.csv

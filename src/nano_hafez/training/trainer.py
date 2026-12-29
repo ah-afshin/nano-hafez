@@ -3,6 +3,7 @@ import torch as pt
 from torch import nn
 from tqdm import tqdm
 
+from .checkpoint import save_checkpoint, load_checkpoint
 from .data import TokenizedData
 from .evaluation import estimate_loss
 
@@ -85,10 +86,11 @@ def train_gpt(
             model: nn.Module,
             data: TokenizedData,
             config: dict,
-            save_callback,
             # logger, # TODO: add logger
+            resume,
+            output_cnfg,
             device
-        ) -> None:
+        ) -> dict:
     assert config['max_iters'] > 0
     assert config['batch_size'] > 0
     assert config['eval_interval'] > 0 or config['eval_iters'] > 0
@@ -106,6 +108,9 @@ def train_gpt(
     optim = configure_optimizer(model, config)
     scheduler = LRScheduler(config)
     criterion = nn.CrossEntropyLoss()
+
+    if resume:
+        _, best_loss = load_checkpoint(resume, model, optim, device)
 
     block_size = model.config.block_size
     batch_size = config['batch_size']
@@ -138,14 +143,15 @@ def train_gpt(
 
             if float(res['validation']) < best_loss:
                 best_loss = float(res['validation'])
-                best_itr = itr+1
-                save_callback(model.state_dict())
+                best_itr = itr
+                save_checkpoint(output_cnfg['best_iter_checkpoint'], model, optim, itr, best_loss)
             # else:
             #     patience_counter += 1
             #     if patience_counter>=patience:
             #         print('Trainig has stopped. (early stopping triggered)')
             #         break
 
+    save_checkpoint(output_cnfg['last_iter_checkpoint'], model, optim, itr, res['validation'])
     return {
         'total_iters': max_iters,
         'best_iter': best_itr,

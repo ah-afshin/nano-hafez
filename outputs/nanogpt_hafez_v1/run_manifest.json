@@ -1,0 +1,62 @@
+{
+    "experiment": {
+        "name": "nanogpt_hafez_v1",
+        "seed": 418,
+        "notes": "This implementation is based on the nanoGPT repository\nand was trained on my own collected dataset of Hafez's poetry.\nTherefore, the hyperparameters follow the repository (reference commit: 3adf61e)\nrather than necessarily matching part 7 of the \"Neural Networks: Zero to Hero\" course.\n"
+    },
+    "data": {
+        "tokenized_dir": "data/tokenized/v0.1.0",
+        "train_file": "train.bin",
+        "validation_file": "validation.bin",
+        "vocab_file": "vocab.json"
+    },
+    "model": {
+        "n_embed": 384,
+        "n_heads": 6,
+        "block_size": 256,
+        "mlp_activ_func": "gelu",
+        "ln_eps": 1e-05,
+        "tie_weights": true,
+        "init_method": "nanogpt",
+        "init_std": 0.02,
+        "head_size": 64,
+        "projection": true,
+        "ff_hidden": 1536,
+        "n_layers": 6,
+        "ff_dropout": 0.2,
+        "embd_dropout": 0.2,
+        "attn_dropout": 0.2,
+        "residual_dropout": 0.2,
+        "block_ln_bias": false,
+        "final_ln_bias": false,
+        "qkv_bias": false,
+        "proj_bias": false,
+        "mlp_bias": false,
+        "head_bias": false,
+        "vocab_size": 40
+    },
+    "train": {
+        "device": "auto",
+        "batch_size": 16,
+        "max_iters": 5000,
+        "lr": 0.001,
+        "betas": [
+            0.9,
+            0.99
+        ],
+        "weight_decay": 0.1,
+        "grad_clip": 1.0,
+        "decay_lr": true,
+        "warmup_iters": 100,
+        "lr_decay_iters": 5000,
+        "min_lr": 0.0001,
+        "eval_interval": 250,
+        "eval_iters": 50
+    },
+    "output": {
+        "best_iter_checkpoint": "./outputs/nanogpt_hafez_v1/best_model.pt",
+        "last_iter_checkpoint": "./outputs/nanogpt_hafez_v1/last_iter.pt",
+        "manifest": "./outputs/nanogpt_hafez_v1/run_manifest.json"
+    },
+    "run_time": "2026-12-29 18:12"
+}
