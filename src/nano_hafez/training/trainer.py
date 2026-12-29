@@ -1,106 +1,153 @@
-import yaml
+import math
 import torch as pt
-import numpy as np
 from torch import nn
 from tqdm import tqdm
-from transformers import get_linear_schedule_with_warmup # we're not using transformers lib anymore, what to do instead? do we even need a warmup? probably not.
+
+from .data import TokenizedData
+from .evaluation import estimate_loss
 
 
 
-def train_transformer(
-        model: nn.Module,
-        # well, we don't have data loaders. data is in data/tokenized/*.bin and there's a vocab.json beside it. how to get it here? idk
-        train_dl: pt.utils.data.DataLoader,
-        val_dl: pt.utils.data.DataLoader,
-        # well, these hyperparams below are all in the config now, should we pass them like this or as one dict?
-        epochs,
-        LR,
-        finetune_LR,
-        mode, # we don't have this anymore 
-        threshold, # we don't have this rn (it's for early stoping), we might need it but it should be optional because we're currently using two split system for dataset.
-        patience, # we don't have this rn (it's for early stoping), we might need it but it should be optional because we're currently using two split system for dataset.
-        save_callback, # we don't have this rn (it's for early stoping), we might need it but it should be optional because we're currently using two split system for dataset.
-        logger, # we don't have this rn, we're probably going to need it though
-        device
-    ) -> None:
-    
-    best_metric = float('-inf')
-    patience_counter = 0
-    model.to(device=device)
+class LRScheduler:
+    def __init__(self, config:dict):
+        self.warmup_iters = config['warmup_iters']
+        self.learning_rate = config['lr']
+        self.lr_decay_iters = config.get('lr_decay_iters')
+        self.min_lr = config['min_lr']
+        
+        self.decay_lr = config.get('decay_lr', True)
 
-    # i think criterion and optimizer should be in config too. how should it be?
-    # and scheduler, maybe, if we need it. do we need it?
-    if mode=='feature-extract':
-        optim = pt.optim.Adam(model.head.parameters(), lr=LR)
-        criterion = nn.BCEWithLogitsLoss()
-        scheduler = None
-    
-    elif mode=='fine-tune':
-        model.freeze_encoder()
-        optim = pt.optim.AdamW([
-            {"params": model.encoder.parameters(), "lr": finetune_LR},
-            {"params": model.head.parameters(), "lr": LR}
-        ])
-        criterion = nn.BCEWithLogitsLoss()
+        if self.min_lr < 0 or self.min_lr > self.learning_rate:
+            raise ValueError('min_lr must be between 0 and lr')
 
-        # I used a warmup for gradual increase of LR in case of fine tuning
-        num_training_steps = epochs * len(train_dl)
-        num_warmup_steps = int(0.1 * num_training_steps)    # 10% of training steps were warmup 
-        scheduler = get_linear_schedule_with_warmup(
-            optim,
-            num_warmup_steps=num_warmup_steps,
-            num_training_steps=num_training_steps
-        )
-    
-    else:
-        logger.error(f'ValueError: undefined mode: {mode}')
-        raise ValueError(f'undefined mode: {mode}')
+        if self.decay_lr and self.lr_decay_iters <= self.warmup_iters:
+            raise ValueError('lr_decay_iters must be greater than warmup_iters')
 
-    for epoch in range(epochs):
-        model.train()
-        total_epoch_loss = 0
-        progress_bar = tqdm(train_dl, desc=f"Epoch {epoch+1}/{epochs}", leave=True)
+    def __call__(self, itr:int) -> float:
+        # 1) linear warmup for warmup_iters steps
+        if itr < self.warmup_iters:
+            return self.learning_rate * (itr + 1) / (self.warmup_iters + 1)
+        # 2) if it > lr_decay_iters, return min learning rate
+        if itr > self.lr_decay_iters:
+            return self.min_lr
+        # 3) constant learning rate after warmup if there's no decay
+        if not self.decay_lr:
+            return self.learning_rate
+        # 4) in between, use cosine decay down to min learning rate
+        decay_ratio = (itr - self.warmup_iters) / (self.lr_decay_iters - self.warmup_iters)
+        assert 0 <= decay_ratio <= 1
+        coeff = 0.5 * (1.0 + math.cos(math.pi * decay_ratio)) # coeff ranges 0..1
+        return self.min_lr + coeff * (self.learning_rate - self.min_lr)
 
-        # used to unfreezed it at epoch 3
-        # this policy is called "progressive unfreezing", I think :)
-        # we probably don't need this neither, do we?
-        if mode=='fine-tune' and epoch==2:
-            model.unfreeze_encoder()
 
-        for batch in progress_bar:
-            # we don't need to mask it probably, the model does it by itself
-            x = batch["input_ids"].to(device)
-            mask = batch["attention_mask"].to(device)
-            y = batch["labels"].to(device)
+def configure_optimizer(
+            model: nn.Module,
+            config: dict
+        ) -> pt.optim.Optimizer:
+    """
+    config adamW with separate weight-decay and no-decay groups.
+    params with at least two dim get weight decay,
+    1-dim params, (namely biases and LayerNorm weights) don't.
+    """
 
-            logit = model(x, mask)
-            loss = criterion(logit, y.float())
-            optim.zero_grad()
-            loss.backward()
-            optim.step()
-            if scheduler:
-                scheduler.step()
+    decay_params = []
+    no_decay_params = []
 
-            # printing and loginig some stuff here
-            total_epoch_loss += loss.item()
-            progress_bar.set_postfix(loss=loss.item())
-        avg_epoch_loss = total_epoch_loss / len(train_dl)
-        metrics = validation(model, val_dl, criterion, threshold, device)
-        print(f'epoch {epoch+1} | train_loss: {avg_epoch_loss:.4f} | validation_loss: {metrics["val-loss"]:.4f} | f1 score: {metrics["f1-micro"]}')
-        logger.info(f'\nepoch {epoch+1} | train_loss: {avg_epoch_loss:.4f} | validation_loss: {metrics["val-loss"]:.4f}')
-        logger.info("Metrics:\n" + yaml.dump(metrics, sort_keys=False))
+    for name, parameter in model.named_parameters():
+        if not parameter.requires_grad:
+            continue
 
-        # I used to save the best model here like this, with early stopping
-        # the scipt itself saved the last epoch model after the training
-        # if val_loss < best_loss: (basicly)
-        if metrics['f1-micro'] > best_metric:
-            best_metric = metrics['f1-micro']
-            patience_counter = 0
-            save_callback(model.state_dict())
+        if parameter.dim() >= 2:
+            decay_params.append(parameter)
         else:
-            patience_counter += 1
-            logger.warning('Metrics on Validation dataset did not improved during this epoch of training.\n')
-            if patience_counter>=patience:
-                print('Trainig has stopped. (early stopping triggered)')
-                logger.info('Early stopping triggered.')
-                break
+            no_decay_params.append(parameter)
+
+    param_groups = []
+    if decay_params:
+        param_groups.append({
+            'params': decay_params,
+            'weight_decay': config['weight_decay'],
+        })
+    if no_decay_params:
+        param_groups.append({
+            'params': no_decay_params,
+            'weight_decay': 0.0,
+        })
+
+    return pt.optim.AdamW(
+        param_groups,
+        lr=config['lr'],
+        betas=tuple(config['betas']),
+    )
+
+
+def train_gpt(
+            model: nn.Module,
+            data: TokenizedData,
+            config: dict,
+            save_callback,
+            # logger, # TODO: add logger
+            device
+        ) -> None:
+    assert config['max_iters'] > 0
+    assert config['batch_size'] > 0
+    assert config['eval_interval'] > 0 or config['eval_iters'] > 0
+    assert config['weight_decay'] >= 0
+    assert len(config['betas']) == 2 and all(0 <= beta < 1 for beta in config['betas'])
+    
+    grad_clip = config.get('grad_clip')
+    assert grad_clip is None or grad_clip >= 0
+
+    best_loss = float('inf')
+    best_itr = None
+    # patience_counter = 0 # TODO: add optional early stopping
+    
+    model.to(device=device)
+    optim = configure_optimizer(model, config)
+    scheduler = LRScheduler(config)
+    criterion = nn.CrossEntropyLoss()
+
+    block_size = model.config.block_size
+    batch_size = config['batch_size']
+    max_iters = config['max_iters']
+
+    progress_bar = tqdm(range(max_iters), desc='Training')
+
+    for itr in progress_bar:
+        model.train()
+        x, y = data.get_batch('train', batch_size, block_size, device)
+
+        lr = scheduler(itr)
+        for param_group in optim.param_groups:
+            param_group['lr'] = lr
+
+        optim.zero_grad(set_to_none=True)
+        logits = model(x)
+        loss = criterion(logits.reshape(-1, model.config.vocab_size), y.reshape(-1))
+        loss.backward()
+
+        # gradient clipping (optional)
+        if grad_clip is not None and grad_clip > 0:
+            nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
+        optim.step()
+
+        progress_bar.set_postfix(loss=f'{loss.item():.4f}', lr=f'{lr:.2e}')
+        if (itr+1)%config['eval_interval']==0 or (itr+1)==max_iters:
+            res = estimate_loss(model, data, batch_size, block_size, config['eval_iters'], device)
+            tqdm.write(f"iter {(itr+1):6d} | train loss: {float(res['train']):.4f} | val loss: {float(res['validation']):.4f}")
+
+            if float(res['validation']) < best_loss:
+                best_loss = float(res['validation'])
+                best_itr = itr+1
+                save_callback(model.state_dict())
+            # else:
+            #     patience_counter += 1
+            #     if patience_counter>=patience:
+            #         print('Trainig has stopped. (early stopping triggered)')
+            #         break
+
+    return {
+        'total_iters': max_iters,
+        'best_iter': best_itr,
+        'best_loss': best_loss,
+    }
