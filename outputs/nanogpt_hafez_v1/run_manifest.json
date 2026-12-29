@@ -58,5 +58,5 @@
         "last_iter_checkpoint": "./outputs/nanogpt_hafez_v1/last_iter.pt",
         "manifest": "./outputs/nanogpt_hafez_v1/run_manifest.json"
     },
-    "run_time": "2026-12-29 18:12"
+    "run_time": "2026-12-29 18:59"
 }

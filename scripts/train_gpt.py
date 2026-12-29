@@ -1,5 +1,6 @@
 from sys import argv
 import yaml
+import torch as pt
 from pathlib import Path
 import json
 from datetime import datetime
@@ -13,6 +14,7 @@ from nano_hafez.utils import setup_device
 def main(path):
     with open(path, encoding='utf-8') as f:
         config = yaml.safe_load(f)
+    pt.manual_seed(config['experiment']['seed'])
     device = setup_device(config)
     resume = config['train'].get('resume_from')
 
