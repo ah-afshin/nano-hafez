@@ -1,5 +1,7 @@
+import json
 import random
 
+import numpy as np
 import pytest
 import torch
 
@@ -99,6 +101,7 @@ def dataset_config(tmp_path, normalization_config):
         "tokenizer": {
             "type": "character",
             "vocabulary_scope": "full_dataset",
+            "dtype": "uint16",
         },
         "output": {
             "manifest": str(tmp_path / "metadata" / "manifest.json"),
@@ -106,3 +109,64 @@ def dataset_config(tmp_path, normalization_config):
             "tokenized_dir": str(tmp_path / "tokenized"),
         },
     }
+
+
+@pytest.fixture
+def make_tokenized_dataset(tmp_path):
+    counter = {"value": 0}
+
+    def _make(
+        *,
+        train_tokens=(0, 1, 2, 3, 4, 5, 6, 7) * 8,
+        validation_tokens=(7, 6, 5, 4, 3, 2, 1, 0) * 4,
+        dtype="uint16",
+        vocab_size=None,
+        character_map=None,
+        storage_dtype=None,
+        write_train=True,
+        write_validation=True,
+        train_file="train.bin",
+        validation_file="validation.bin",
+        vocab_file="vocab.json",
+    ):
+        root = tmp_path / f"tokenized_data_{counter['value']}"
+        counter["value"] += 1
+        root.mkdir(parents=True, exist_ok=True)
+
+        all_tokens = []
+        if train_tokens is not None:
+            all_tokens.extend(train_tokens)
+        if validation_tokens is not None:
+            all_tokens.extend(validation_tokens)
+        if vocab_size is None:
+            vocab_size = max(all_tokens, default=-1) + 1
+        if character_map is None:
+            character_map = {f"token_{i}": i for i in range(vocab_size)}
+        if storage_dtype is None:
+            storage_dtype = dtype
+
+        vocab = {
+            "type": "character",
+            "vocab_size": vocab_size,
+            "character_map": character_map,
+            "storage_dtype": storage_dtype,
+        }
+        (root / vocab_file).write_text(
+            json.dumps(vocab, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+        numpy_dtype = np.dtype(dtype)
+        if write_train and train_tokens is not None:
+            np.asarray(train_tokens, dtype=numpy_dtype).tofile(root / train_file)
+        if write_validation and validation_tokens is not None:
+            np.asarray(validation_tokens, dtype=numpy_dtype).tofile(root / validation_file)
+
+        return {
+            "tokenized_dir": str(root),
+            "train_file": train_file,
+            "validation_file": validation_file,
+            "vocab_file": vocab_file,
+        }
+
+    return _make

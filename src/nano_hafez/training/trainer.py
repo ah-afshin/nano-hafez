@@ -21,19 +21,22 @@ class LRScheduler:
         if self.min_lr < 0 or self.min_lr > self.learning_rate:
             raise ValueError('min_lr must be between 0 and lr')
 
-        if self.decay_lr and self.lr_decay_iters <= self.warmup_iters:
-            raise ValueError('lr_decay_iters must be greater than warmup_iters')
+        if self.decay_lr:
+            if self.lr_decay_iters is None:
+                raise ValueError('lr_decay_iters must be provided when decay_lr is enabled')
+            if self.lr_decay_iters <= self.warmup_iters:
+                raise ValueError('lr_decay_iters must be greater than warmup_iters')
 
     def __call__(self, itr:int) -> float:
         # 1) linear warmup for warmup_iters steps
         if itr < self.warmup_iters:
             return self.learning_rate * (itr + 1) / (self.warmup_iters + 1)
-        # 2) if it > lr_decay_iters, return min learning rate
-        if itr > self.lr_decay_iters:
-            return self.min_lr
-        # 3) constant learning rate after warmup if there's no decay
+        # 2) constant learning rate after warmup if there's no decay
         if not self.decay_lr:
             return self.learning_rate
+        # 3) if it > lr_decay_iters, return min learning rate
+        if itr > self.lr_decay_iters:
+            return self.min_lr
         # 4) in between, use cosine decay down to min learning rate
         decay_ratio = (itr - self.warmup_iters) / (self.lr_decay_iters - self.warmup_iters)
         assert 0 <= decay_ratio <= 1

@@ -2,6 +2,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
+import numpy as np
 import torch
 from torch.nn import functional as F
 
@@ -53,10 +54,13 @@ def test_synthetic_dataset_to_gpt_training_step_cpu_only(
 
     tokenized_dir = Path(config["output"]["tokenized_dir"])
     vocab = json.loads((tokenized_dir / "vocab.json").read_text(encoding="utf-8"))
-    train_tokens = json.loads((tokenized_dir / "train.bin").read_text(encoding="utf-8"))
-    validation_tokens = json.loads(
-        (tokenized_dir / "validation.bin").read_text(encoding="utf-8")
-    )
+    assert vocab["type"] == "character"
+    assert vocab["storage_dtype"] == "uint16"
+    dtype = np.dtype(vocab["storage_dtype"])
+    train_tokens = np.fromfile(tokenized_dir / "train.bin", dtype=dtype).tolist()
+    validation_tokens = np.fromfile(
+        tokenized_dir / "validation.bin", dtype=dtype
+    ).tolist()
     assert vocab["vocab_size"] == len(vocab["character_map"])
     assert len(train_tokens) > 2
     assert validation_tokens
