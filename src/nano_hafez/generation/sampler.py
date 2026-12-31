@@ -50,5 +50,5 @@ def generate(
                 probabilities = F.softmax(logits, dim=-1)
                 idx_next = pt.multinomial(probabilities, num_samples=1)
 
-            idx = pt.cat((idx, idx_next), dim=1)
+        idx = pt.cat((idx, idx_next), dim=1)
     return idx

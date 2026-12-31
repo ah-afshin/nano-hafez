@@ -7,7 +7,6 @@ import torch as pt
 from nano_hafez.models import GPT, GPTConfig
 from nano_hafez.generation import generate
 from nano_hafez.data.tokenizer import encode, decode
-from nano_hafez.utils import setup_device
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -150,6 +149,11 @@ def main():
     model = load_model(manifest, device)
     character_map = load_vocabulary(manifest)
     print(f'Checkpoint: {manifest["output"]["best_iter_checkpoint"]}')
+
+    total_params = sum(p.numel() for p in model.parameters())
+    trainable_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
+    print(f'total parameters: {total_params:,} ({total_params / 1e6:.3f}M)')
+    print(f'trainable parameters: {trainable_params:,} ({trainable_params / 1e6:.3f}M)')
 
     # encode the prompt.
     prompt_ids = encode(args.prompt, character_map)

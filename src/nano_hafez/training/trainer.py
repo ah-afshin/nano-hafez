@@ -105,6 +105,7 @@ def train_gpt(
 
     best_loss = float('inf')
     best_itr = None
+    start_iter = 0
     # patience_counter = 0 # TODO: add optional early stopping
     
     model.to(device=device)
@@ -112,14 +113,15 @@ def train_gpt(
     scheduler = LRScheduler(config)
     criterion = nn.CrossEntropyLoss()
 
-    if resume:
-        _, best_loss = load_checkpoint(resume, model, optim, device)
-
     block_size = model.config.block_size
     batch_size = config['batch_size']
     max_iters = config['max_iters']
 
-    progress_bar = tqdm(range(max_iters), desc='Training')
+    if resume:
+        start_iter, best_loss = load_checkpoint(resume, model, optim, device)
+        assert start_iter < max_iters
+
+    progress_bar = tqdm(range(start_iter, max_iters), desc='Training')
 
     for itr in progress_bar:
         model.train()
@@ -154,7 +156,7 @@ def train_gpt(
             #         print('Trainig has stopped. (early stopping triggered)')
             #         break
 
-    save_checkpoint(output_cnfg['last_iter_checkpoint'], model, optim, itr, res['validation'])
+    save_checkpoint(output_cnfg['last_iter_checkpoint'], model, optim, itr, best_loss)
     return {
         'total_iters': max_iters,
         'best_iter': best_itr,
