@@ -78,3 +78,17 @@ def tokenize(config: dict):
     vocab_path = config['output']['tokenized_dir']+'/vocab.json'
     save_vocab(config['tokenizer']['type'], vocab_size, chtoi, dtype, vocab_path)
     return train_hash, validation_hash
+
+
+def encode(text: str, character_map: dict[str, int]) -> list[int]:
+    missing_chars = sorted(set(text) - set(character_map))
+    if missing_chars:
+        raise ValueError(f'unknown characters in prompt: {missing_chars!r}.')
+
+    return [character_map[ch] for ch in text]
+
+
+def decode(token_ids: list[int], character_map: dict[str, int]) -> str:
+    id_to_char = {i:c for c,i in character_map.items()}
+
+    return ''.join(id_to_char[token_id] for token_id in token_ids)

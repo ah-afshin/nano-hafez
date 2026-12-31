@@ -7,7 +7,6 @@ from datetime import datetime
 
 from nano_hafez.models import *
 from nano_hafez.training import *
-from nano_hafez.utils import setup_device
 
 
 
@@ -15,8 +14,13 @@ def main(path):
     with open(path, encoding='utf-8') as f:
         config = yaml.safe_load(f)
     pt.manual_seed(config['experiment']['seed'])
-    device = setup_device(config)
     resume = config['train'].get('resume_from')
+
+    if config['train']['device'] == 'auto':
+        # agnostic device setup
+        device = 'cuda' if pt.cuda.is_available() else 'cpu'
+    else:
+        device = config['train']['device']
 
     data = TokenizedData(config['data'])
     model = GPT(GPTConfig(**config['model'], vocab_size=data.vocab_size))
