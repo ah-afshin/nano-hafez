@@ -56,7 +56,8 @@
     "output": {
         "best_iter_checkpoint": "./outputs/nanogpt_hafez_v1/best_model.pt",
         "last_iter_checkpoint": "./outputs/nanogpt_hafez_v1/last_iter.pt",
-        "manifest": "./outputs/nanogpt_hafez_v1/run_manifest.json"
+        "manifest": "./outputs/nanogpt_hafez_v1/run_manifest.json",
+        "loss_plot": "./reports/figures/loss.png"
     },
-    "run_time": "2026-12-29 18:59"
+    "run_time": "2027-01-01 14:23"
 }

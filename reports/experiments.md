@@ -7,10 +7,9 @@ This experiment is an attempt to carry out a task similar to Andrej Karpathy's n
 Train a small character-level GPT on Hafez's poetry and evaluate its ability to learn textual patterns and generate Hafez-style text.
 
 ### Setup
-
 Component| Configuration
 |---|---|
-Dataset| Hafez's ghazals (Ganjoor)
+Dataset| Hafez's ghazals
 Dataset split| 90% training / 10% validation
 Split unit| Individual poems
 Random seed| 418
@@ -22,13 +21,13 @@ Training iterations| 5,000
 Evaluation interval| 250 iterations
 
 ### Dataset
-
-The dataset contains 495 poems in total: 445 training poems and 50 validation poems, split at the poem level with seed 418. After character-level tokenization this yields 245,330 training tokens and 27,792 validation tokens, with a vocabulary size of 40 characters.
+The dataset contains 495 poems in total: 445 training poems and 50 validation poems (90/10 ratio), split at the poem level with seed 418. After character-level tokenization this yields 245,330 training tokens and 27,792 validation tokens, with a vocabulary size of 40 characters.
 
 - Dataset configuration: [`configs/dataset.yaml`](../configs/dataset.yaml)
 - Dataset manifest: [`metadata/datasets/v0.1.0.json`](../metadata/datasets/v0.1.0.json)
 
 ### Key Hyperparameters
+Here are some of the key hyperparameters of model configuration and trainig process.
 
 | Component | Setting |
 |---|---|
@@ -43,11 +42,10 @@ The dataset contains 495 poems in total: 445 training poems and 50 validation po
 | Gradient clipping | 1.0 |
 | Evaluation | Every 250 iterations over 50 batches |
 
-The complete training settings are recorded in [`configs/nanogpt.yaml`](../configs/nanogpt.yaml) and the run manifest [`outputs/nanogpt_hafez_v1/run_manifest.json`](../outputs/nanogpt_hafez_v1/run_manifest.json). The recorded training log is [`outputs/nanogpt_hafez_v1/train.log`](../outputs/nanogpt_hafez_v1/train.log).
+The complete training settings are recorded in [`configs/nanogpt.yaml`](../configs/nanogpt.yaml) and the run manifest [`outputs/nanogpt_hafez_v1/run_manifest.json`](../outputs/nanogpt_hafez_v1/run_manifest.json).
 
 ### Training Results
-
-The lowest recorded validation loss was 1.7803 at iteration 2,250.
+The lowest recorded validation loss was 1.7803 at iteration 2,250 (which would be our best checkpoint).
 
 Iteration| Train Loss| Validation Loss
 |---|---|---|
@@ -59,9 +57,17 @@ Iteration| Train Loss| Validation Loss
 4,000| 0.8824| 2.0011
 5,000| 0.6972| 2.1366
 
+![Training and validation loss over training iterations](figures/training_loss.png)
+
+*Figure 1: Training and validation loss evaluated every 250 iterations. The best validation loss is marked at iteration 2,250, training loss however, keeps declining.*
+
+![Training loss at every iteration](figures/loss.png)
+
+*Figure 2: Per-iteration training loss (single-batch cross-entropy with dropout active). Unlike the averaged evaluation losses in Figure 1, each point is computed on a single training batch, so the curve is noticeably noisy.*
+
 ### Generated Sample
 
-The following sample was generated from the best checkpoint (`outputs/nanogpt_hafez_v1/best_model.pt`, selected at iteration 2,250) using the command recorded in [`outputs/nanogpt_hafez_v1/generated.log`](../outputs/nanogpt_hafez_v1/generated.log).
+The following sample was generated from the best checkpoint (`outputs/nanogpt_hafez_v1/best_model.pt`, saved at iteration 2,250) using the following command and settings:
 
 - Prompt: `دوش دیدم که ملائک در میخانه زدند`
 - Settings: `--max-new-tokens 1000 --temperature 0.9 --top-k 30 --seed 418`
@@ -108,15 +114,14 @@ Full output (unedited, including the prompt):
 ### Observations
 
 - Both training and validation loss decreased during the initial training phase, suggesting that the model learned patterns that generalize beyond the training poems.
-- Validation loss reached its lowest recorded value at iteration 2,250.
-- After that point, training loss continued to decrease while validation loss increased, indicating overfitting.
+- Validation loss reached its lowest recorded value at iteration 2,250 and After that point, training loss continued to decrease while validation loss increased, indicating overfitting.
 - Generated samples exhibit recognizable Persian character combinations, word patterns, and some stylistic resemblance to poetry. However, they generally lack coherent meaning and long-range structure.
 
 The best checkpoint was selected based on validation loss rather than the final training iteration.
 
 ### Conclusion
 
-The experiment demonstrates that a small character-level Transformer can learn useful statistical patterns from a limited poetry corpus and produce text that resembles its training data at a surface level.
+This experiment demonstrates that a small character-level Transformer can learn useful statistical patterns from a limited poetry corpus and produce text that resembles its training data at a surface level.
 
 However, the observed overfitting and limited semantic coherence highlight the limitations of training a small model on a relatively small, single-author dataset.
 

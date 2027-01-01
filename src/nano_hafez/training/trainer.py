@@ -122,7 +122,7 @@ def train_gpt(
         assert start_iter < max_iters
 
     progress_bar = tqdm(range(start_iter, max_iters), desc='Training')
-
+    loss_history = []
     for itr in progress_bar:
         model.train()
         x, y = data.get_batch('train', batch_size, block_size, device)
@@ -140,6 +140,7 @@ def train_gpt(
         if grad_clip is not None and grad_clip > 0:
             nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
         optim.step()
+        loss_history.append(loss.item())
 
         progress_bar.set_postfix(loss=f'{loss.item():.4f}', lr=f'{lr:.2e}')
         if (itr+1)%config['eval_interval']==0 or (itr+1)==max_iters:
@@ -161,4 +162,4 @@ def train_gpt(
         'total_iters': max_iters,
         'best_iter': best_itr,
         'best_loss': best_loss,
-    }
+    }, loss_history

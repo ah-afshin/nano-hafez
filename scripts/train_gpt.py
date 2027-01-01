@@ -4,10 +4,23 @@ import torch as pt
 from pathlib import Path
 import json
 from datetime import datetime
+import matplotlib.pyplot as plt
 
 from nano_hafez.models import *
 from nano_hafez.training import *
 
+
+
+def plot_loss(losses: list[float], path: str = "loss.png") -> None:
+    plt.figure(figsize=(8, 4))
+    plt.plot(losses, linewidth=0.8)
+    plt.xlabel("Iteration")
+    plt.ylabel("Loss")
+    plt.title("Training Loss")
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(path, dpi=150)
+    plt.close()
 
 
 def main(path):
@@ -31,8 +44,9 @@ def main(path):
     with open(config["output"]["manifest"], "w", encoding="utf-8") as f:
         json.dump(config, f, indent=4, ensure_ascii=False)
     
-    res = train_gpt(model, data, config['train'], resume, config['output'], device)
+    res, losses = train_gpt(model, data, config['train'], resume, config['output'], device)
     print(res)
+    plot_loss(losses, Path(config["output"].get("loss_plot")))
 
 
 if __name__=='__main__':
